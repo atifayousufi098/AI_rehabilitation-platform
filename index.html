@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rehab AI Platform</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- MediaPipe Pose (browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/pose.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.js"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js"
+    crossorigin="anonymous"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #1a1d27;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #3a4060;
+      border-radius: 3px;
+    }
+
+    input,
+    textarea,
+    select {
+      background: #1e2236;
+      border: 1px solid #2d3450;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      width: 100%;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: #5b8def;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: #4a5568;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all .15s;
+    }
+
+    pre {
+      background: #141726;
+      border: 1px solid #2d3450;
+      border-radius: 8px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #a8b8d8;
+      white-space: pre-wrap;
+    }
+
+    label {
+      font-size: 13px;
+      color: #8892a4;
+      margin-bottom: 5px;
+      display: block;
+      font-weight: 500;
+    }
+
+    .flex {
+      display: flex;
+    }
+
+    .flex-col {
+      flex-direction: column;
+    }
+
+    .items-center {
+      align-items: center;
+    }
+
+    .justify-between {
+      justify-content: space-between;
+    }
+
+    .gap-2 {
+      gap: 8px;
+    }
+
+    .gap-3 {
+      gap: 12px;
+    }
+
+    .gap-4 {
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+
+      .grid-4,
+      .grid-3 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+
+      .grid-4,
+      .grid-3,
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.4
+      }
+    }
+
+    /* Demo modal & highlight */
+    .demo-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+
+    .demo-modal {
+      background: #0b0d12;
+      padding: 12px;
+      border-radius: 10px;
+      max-width: 880px;
+      width: 92%;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .demo-modal video {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      background: #000;
+      display: block;
+    }
+
+    .demo-modal .meta {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pulse-highlight {
+      position: absolute;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    @keyframes pulseHighlight {
+      0% {
+        box-shadow: 0 0 0 0 rgba(72, 187, 120, 0.6);
+      }
+
+      70% {
+        box-shadow: 0 0 0 24px rgba(72, 187, 120, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(72, 187, 120, 0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const API = "http://localhost:8000";
+    const WS = "ws://localhost:8000";
+
+    // ─── Utilities ────────────────────────────────────────────────────────────────
+    const getToken = () => localStorage.getItem("rehab_token");
+    const setToken = (t) => localStorage.setItem("rehab_token", t);
+    const clearToken = () => localStorage.removeItem("rehab_token");
+
+    async function apiFetch(path, opts = {}) {
+      const token = getToken();
+      const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`${API}${path}`, { ...opts, headers });
+      const text = await res.text();
+      let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      if (!res.ok) throw new Error(data.detail || data.raw || res.statusText);
+      return data;
+    }
+
+    // ─── Angle calculation (mirrors services/ai/camera/angles.py) ─────────────────
+    function calcAngle(a, b, c) {
+      const ab = [a.x - b.x, a.y - b.y];
+      const cb = [c.x - b.x, c.y - b.y];
+      const dot = ab[0] * cb[0] + ab[1] * cb[1];
+      const m = Math.sqrt(ab[0] ** 2 + ab[1] ** 2) * Math.sqrt(cb[0] ** 2 + cb[1] ** 2);
+      if (!m) return 0;
+      return Math.round(Math.acos(Math.max(-1, Math.min(1, dot / m))) * 180 / Math.PI);
+    }
+
+    function getYouTubeId(value) {
+      if (!value) return null;
+      const regex = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|user\/[^\/]+\/))([A-Za-z0-9_-]{11})/;
+      const match = value.match(regex);
+      return match ? match[1] : null;
+    }
+
+    function YouTubeEmbed({ url }) {
+      const id = getYouTubeId(url);
+      if (!url) return null;
+      return (
+        <div style={{ marginTop: 12, borderRadius: 12, overflow: 'hidden', border: '1px solid #2d3450' }}>
+          {id ? (
+            <iframe
+              width="100%"
+              height="360"
+              src={`https://www.youtube.com/embed/${id}`}
+              title="YouTube demo"
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              style={{ minHeight: 220 }}
+            />
+          ) : (
+            <div style={{ padding: 16, color: '#cbd5e1', fontSize: 13 }}>
+              Enter a valid YouTube URL to preview the instruction video.
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function nowLabel() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // ─── Shared UI ────────────────────────────────────────────────────────────────
+    const Card = ({ children, style }) => (
+      <div style={{ background: "#161928", border: "1px solid #242840", borderRadius: 12, padding: 20, ...style }}>{children}</div>
+    );
+    const Btn = ({ children, onClick, color = "#5b8def", disabled, style, small }) => (
+      <button onClick={onClick} disabled={disabled} style={{
+        background: disabled ? "#2a2f4a" : color, color: disabled ? "#4a5568" : "#fff",
+        padding: small ? "7px 14px" : "10px 20px", fontSize: small ? 13 : 14,
+        borderRadius: 8, opacity: disabled ? 0.7 : 1, ...style
+      }}>{children}</button>
+    );
+    const Alert = ({ msg, type = "error" }) => msg ? (
+      <div style={{
+        padding: "10px 14px", borderRadius: 8, fontSize: 13, marginTop: 10,
+        background: type === "error" ? "#2d1515" : "#122d20",
+        color: type === "error" ? "#fc8181" : "#68d391",
+        border: `1px solid ${type === "error" ? "#7f1d1d" : "#276749"}`
+      }}>{msg}</div>
+    ) : null;
+    const Spinner = () => (
+      <span style={{ display: "inline-block", width: 16, height: 16, border: "2px solid #4a5568", borderTopColor: "#5b8def", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
+    );
+    const SectionTitle = ({ children }) => (
+      <h2 style={{ fontSize: 18, fontWeight: 700, color: "#e2e8f0", marginBottom: 18 }}>{children}</h2>
+    );
+    const StatCard = ({ label, value, color = "#5b8def", icon }) => (
+      <Card>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div>
+            <div style={{ fontSize: 12, color: "#6b7280", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color, marginTop: 6 }}>{value}</div>
+          </div>
+          <div style={{ fontSize: 28, opacity: 0.4 }}>{icon}</div>
+        </div>
+      </Card>
+    );
+    const Field = ({ label, children }) => (
+      <div style={{ marginBottom: 14 }}>
+        <label>{label}</label>
+        {children}
+      </div>
+    );
+    const Badge = ({ children, color = "#5b8def" }) => (
+      <span style={{ background: color + "22", color, border: `1px solid ${color}44`, borderRadius: 99, padding: "2px 10px", fontSize: 12, fontWeight: 600 }}>{children}</span>
+    );
+
+    // Shared demo modal for playing example videos and showing simple animation
+    function DemoModal({ open, onClose, src, title }) {
+      if (!open) return null;
+      const youTubeId = getYouTubeId(src);
+      return (
+        <div className="demo-modal-overlay" onClick={onClose}>
+          <div className="demo-modal" onClick={e => e.stopPropagation()}>
+            <div style={{ position: 'relative' }}>
+              {youTubeId ? (
+                <iframe
+                  width="100%"
+                  height="360"
+                  src={`https://www.youtube.com/embed/${youTubeId}`}
+                  title="YouTube demo"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  style={{ minHeight: 220 }}
+                />
+              ) : (
+                <video src={src} controls autoPlay />
+              )}
+              <div className="pulse-highlight" style={{ right: 18, top: 18, boxShadow: '0 0 0 0 rgba(72,187,120,0.6)', animation: 'pulseHighlight 1.6s infinite' }} />
+            </div>
+            <div className="meta">
+              <div style={{ color: '#a8b8d8', fontSize: 13 }}>{title || 'Demo'}</div>
+              <div>
+                <Btn onClick={onClose} small style={{ marginRight: 8 }}>Close</Btn>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      );
+    }
+
+    // ─── Auth ─────────────────────────────────────────────────────────────────────
+    function AuthScreen({ onAuth }) {
+      const [tab, setTab] = React.useState("login");
+      const [email, setEmail] = React.useState("");
+      const [password, setPassword] = React.useState("");
+      const [role, setRole] = React.useState("patient");
+      const [loading, setLoading] = React.useState(false);
+      const [err, setErr] = React.useState("");
+      const [ok, setOk] = React.useState("");
+
+      async function handleLogin(e) {
+        e.preventDefault(); setErr(""); setLoading(true);
+        try {
+          const data = await apiFetch("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+          setToken(data.access_token); onAuth();
+        } catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+      async function handleRegister(e) {
+        e.preventDefault(); setErr(""); setOk(""); setLoading(true);
+        try {
+          await apiFetch("/auth/register", { method: "POST", body: JSON.stringify({ email, password, role }) });
+          setOk("Account created! You can now log in."); setTab("login");
+        } catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+
+      return (
+        <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg,#0f1117 0%,#141726 100%)" }}>
+          <div style={{ width: "100%", maxWidth: 420, padding: "0 16px" }}>
+            <div style={{ textAlign: "center", marginBottom: 32 }}>
+              <div style={{ fontSize: 40, marginBottom: 8 }}>🏥</div>
+              <h1 style={{ fontSize: 26, fontWeight: 800, color: "#e2e8f0" }}>Rehab AI Platform</h1>
+              <p style={{ color: "#6b7280", fontSize: 14, marginTop: 6 }}>AI-powered rehabilitation monitoring</p>
+            </div>
+            <Card>
+              <div style={{ display: "flex", gap: 4, marginBottom: 24, background: "#1a1d27", borderRadius: 8, padding: 4 }}>
+                {["login", "register"].map(t => (
+                  <button key={t} onClick={() => { setTab(t); setErr(""); setOk(""); }} style={{
+                    flex: 1, padding: "8px 0", borderRadius: 6, fontSize: 13, fontWeight: 600, textTransform: "capitalize",
+                    background: tab === t ? "#242840" : "transparent", color: tab === t ? "#e2e8f0" : "#6b7280", border: "none"
+                  }}>{t}</button>
+                ))}
+              </div>
+              <form onSubmit={tab === "login" ? handleLogin : handleRegister}>
+                <Field label="Email"><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /></Field>
+                <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required /></Field>
+                {tab === "register" && (
+                  <Field label="Role">
+                    <select value={role} onChange={e => setRole(e.target.value)}>
+                      <option value="patient">Patient</option>
+                      <option value="doctor">Doctor</option>
+                      <option value="therapist">Therapist</option>
+                    </select>
+                  </Field>
+                )}
+                {err && <Alert msg={err} />}
+                {ok && <Alert msg={ok} type="success" />}
+                <Btn style={{ width: "100%", marginTop: 18 }} disabled={loading}>
+                  {loading ? <Spinner /> : (tab === "login" ? "Sign In" : "Create Account")}
+                </Btn>
+              </form>
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Sidebar ──────────────────────────────────────────────────────────────────
+    const NAV = [
+      { id: "dashboard", label: "Dashboard", icon: "📊" },
+      { id: "camera", label: "Camera AI", icon: "📷" },
+      { id: "device", label: "Device Sensors", icon: "📱" },
+      { id: "patients", label: "Patients", icon: "👤" },
+      { id: "reports", label: "Reports", icon: "📝" },
+      { id: "sessions", label: "Sessions", icon: "🗂" },
+      { id: "ai", label: "AI Prediction", icon: "🤖" },
+      { id: "sensors", label: "BLE Sensors", icon: "📡" },
+      { id: "rehab", label: "Rehab Exercises", icon: "🏋️" },
+      { id: "live", label: "Live Monitor", icon: "📶" },
+    ];
+
+    function Sidebar({ active, setActive, onLogout }) {
+      return (
+        <aside style={{ width: 220, minWidth: 220, background: "#10121e", borderRight: "1px solid #1e2236", display: "flex", flexDirection: "column", height: "100vh", position: "sticky", top: 0 }}>
+          <div style={{ padding: "20px 16px 16px", borderBottom: "1px solid #1e2236" }}>
+            <div style={{ fontSize: 20 }}>🏥</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#e2e8f0", marginTop: 4 }}>Rehab AI</div>
+            <div style={{ fontSize: 11, color: "#4a5568" }}>Platform v1.0</div>
+          </div>
+          <nav style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
+            {NAV.map(n => (
+              <button key={n.id} onClick={() => setActive(n.id)} style={{
+                width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
+                borderRadius: 8, marginBottom: 2, textAlign: "left",
+                background: active === n.id ? "#1c2236" : "transparent",
+                color: active === n.id ? "#7eb3ff" : "#8892a4",
+                border: active === n.id ? "1px solid #2d3d60" : "1px solid transparent",
+                fontSize: 13, fontWeight: active === n.id ? 600 : 400,
+              }}>
+                <span style={{ fontSize: 16 }}>{n.icon}</span> {n.label}
+              </button>
+            ))}
+          </nav>
+          <div style={{ padding: 12, borderTop: "1px solid #1e2236" }}>
+            <Btn color="#2a1515" style={{ width: "100%", color: "#fc8181", border: "1px solid #7f1d1d" }} onClick={onLogout} small>Sign Out</Btn>
+          </div>
+        </aside>
+      );
+    }
+
+    // ─── Dashboard ────────────────────────────────────────────────────────────────
+    function Dashboard() {
+      const [backendStatus, setBackendStatus] = React.useState("checking");
+      const [payload, setPayload] = React.useState(null);
+      React.useEffect(() => {
+        apiFetch("/api").then(d => { setBackendStatus("online"); setPayload(d); }).catch(() => setBackendStatus("offline"));
+      }, []);
+      return (
+        <div>
+          <SectionTitle>Dashboard</SectionTitle>
+          <div className="grid-4" style={{ marginBottom: 24 }}>
+            <StatCard label="Backend" value={backendStatus === "checking" ? "..." : backendStatus} color={backendStatus === "online" ? "#48bb78" : backendStatus === "offline" ? "#fc8181" : "#ecc94b"} icon="🔌" />
+            <StatCard label="API Endpoints" value="12" color="#5b8def" icon="🔗" />
+            <StatCard label="AI Models" value="2" color="#b794f4" icon="🧠" />
+            <StatCard label="WebSocket" value="Ready" color="#68d391" icon="📶" />
+          </div>
+
+          <div className="grid-2">
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Backend Response</h3>
+              {payload ? <pre>{JSON.stringify(payload, null, 2)}</pre> : <p style={{ color: "#4a5568", fontSize: 13 }}>Waiting...</p>}
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Available Routes</h3>
+              <div style={{ fontSize: 12, color: "#6b7280", lineHeight: 2 }}>
+                {[["POST", "/auth/register", "Register"], ["POST", "/auth/login", "Login"], ["GET", "/patient/progress/:id", "Progress"],
+                ["POST", "/session/start", "Start session"], ["POST", "/session/end", "End session"], ["GET", "/session/history/:id", "History"],
+                ["POST", "/sensor/ingest", "Sensor data"], ["POST", "/ai/predict", "AI predict"], ["POST", "/ai/system/predict", "System predict"],
+                ["WS", "/ws/live-session", "Live WS"], ["POST", "/rehab/.../frames/ingest", "Frame ingest"], ["GET", "/rehab/.../history", "Exercise history"],
+                ].map(([m, p, d]) => (
+                  <div key={p} style={{ display: "flex", gap: 8, alignItems: "center", paddingBottom: 2 }}>
+                    <Badge color={m === "POST" ? "#5b8def" : m === "GET" ? "#48bb78" : m === "WS" ? "#ed8936" : "#a0aec0"}>{m}</Badge>
+                    <code style={{ color: "#a8c0e8", fontSize: 11 }}>{p}</code>
+                    <span style={{ color: "#4a5568", fontSize: 11 }}>{d}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Camera AI ────────────────────────────────────────────────────────────────
+    function CameraCapture() {
+      const videoRef = React.useRef(null);
+      const canvasRef = React.useRef(null);
+      const poseRef = React.useRef(null);
+      const cameraRef = React.useRef(null);
+      const bufferRef = React.useRef([]);      // rolling [30][99] feature buffer
+      const lastPredRef = React.useRef(0);
+      const fpsCount = React.useRef({ n: 0, t: 0 });
+
+      const [mpStatus, setMpStatus] = React.useState("loading");
+      const [active, setActive] = React.useState(false);
+      const [prediction, setPrediction] = React.useState(null);
+      const [angles, setAngles] = React.useState(null);
+      const [fps, setFps] = React.useState(0);
+      const [frameCount, setFrameCount] = React.useState(0);
+      const [predLoading, setPredLoading] = React.useState(false);
+      const [camErr, setCamErr] = React.useState("");
+      const [demoOpen, setDemoOpen] = React.useState(false);
+      const [demoComment, setDemoComment] = React.useState("");
+      const [demoAuthor, setDemoAuthor] = React.useState("");
+      const [ytLink, setYtLink] = React.useState("");
+      const [cameraVideoUrl, setCameraVideoUrl] = React.useState("");
+      const [bodyTarget, setBodyTarget] = React.useState("knee");
+      const [cameraComments, setCameraComments] = React.useState([]);
+      const [cameraHistory, setCameraHistory] = React.useState([]);
+      const [saveMessage, setSaveMessage] = React.useState("");
+
+      // Initialise MediaPipe Pose once on mount
+      React.useEffect(() => {
+        let cancelled = false;
+        function init() {
+          if (!window.Pose) { setTimeout(init, 400); return; }
+          if (cancelled) return;
+          const pose = new window.Pose({
+            locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/${f}`
+          });
+          pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+          pose.onResults(onResults);
+          poseRef.current = pose;
+          setMpStatus("ready");
+        }
+        init();
+        return () => { cancelled = true; stopCamera(); };
+      }, []);
+
+      function onResults(results) {
+        const canvas = canvasRef.current;
+        const video = videoRef.current;
+        if (!canvas || !video) return;
+
+        // FPS
+        const now = performance.now();
+        fpsCount.current.n++;
+        if (now - fpsCount.current.t >= 1000) {
+          setFps(fpsCount.current.n);
+          fpsCount.current.n = 0;
+          fpsCount.current.t = now;
+        }
+
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+        if (results.poseLandmarks) {
+          const lms = results.poseLandmarks;
+
+          // Draw skeleton
+          if (window.drawConnectors && window.POSE_CONNECTIONS) {
+            window.drawConnectors(ctx, lms, window.POSE_CONNECTIONS, { color: "#00ff88", lineWidth: 2 });
+            window.drawLandmarks(ctx, lms, { color: "#ff4488", lineWidth: 1, radius: 3 });
+          }
+
+          // Joint angles — same landmark indices as Python backend
+          // LEFT:  hip=23, knee=25, ankle=27 | shoulder=11, elbow=13
+          // RIGHT: hip=24, knee=26, ankle=28
+          const kneeL = calcAngle(lms[23], lms[25], lms[27]);
+          const kneeR = calcAngle(lms[24], lms[26], lms[28]);
+          const hipL = calcAngle(lms[11], lms[23], lms[25]);
+          const elbowL = calcAngle(lms[11], lms[13], lms[15]);
+          setAngles({ kneeL, kneeR, hipL, elbowL });
+
+          // Angle overlays on canvas
+          function drawAngleTag(lm, angle, label) {
+            const x = lm.x * canvas.width;
+            const y = lm.y * canvas.height;
+            ctx.fillStyle = "rgba(0,0,0,.65)";
+            ctx.fillRect(x + 4, y - 20, 76, 18);
+            ctx.fillStyle = angle < 100 ? "#44ff99" : "#ffbb44";
+            ctx.font = "bold 12px Arial";
+            ctx.fillText(`${label}: ${angle}°`, x + 6, y - 6);
+          }
+          drawAngleTag(lms[25], kneeL, "Knee L");
+          drawAngleTag(lms[26], kneeR, "Knee R");
+          if (bodyTarget !== "knee") drawAngleTag(lms[23], hipL, "Hip L");
+          if (bodyTarget === "full") drawAngleTag(lms[13], elbowL, "Elbow L");
+
+          // Collect feature vector: 33 × 3 = 99 floats
+          const flat = lms.flatMap(lm => [lm.x, lm.y, lm.z]);
+          bufferRef.current.push(flat);
+          if (bufferRef.current.length > 30) bufferRef.current.shift();
+          setFrameCount(c => c + 1);
+
+          // Auto-predict every 1 s when 30 frames collected
+          if (bufferRef.current.length === 30 && (now - lastPredRef.current) > 1000 && !predLoading) {
+            lastPredRef.current = now;
+            const seq = bufferRef.current.slice();
+            setPredLoading(true);
+            apiFetch("/ai/predict", { method: "POST", body: JSON.stringify({ movement_data: seq, target: bodyTarget }) })
+              .then(r => {
+                setPrediction(r);
+                setPredLoading(false);
+                pushCameraComment(`At ${nowLabel()}: ${r.correctness === 'correct' ? 'Good form' : 'Needs adjustment'} — score ${Math.round(r.score)}%`);
+              })
+              .catch(() => setPredLoading(false));
+          }
+        }
+      }
+
+      async function startCamera() {
+        setCamErr("");
+        if (mpStatus !== "ready") { setCamErr("MediaPipe not ready yet — please wait."); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+
+          // Use MediaPipe Camera util if available, else manual rAF
+          if (window.Camera) {
+            const cam = new window.Camera(videoRef.current, {
+              onFrame: async () => { if (poseRef.current) await poseRef.current.send({ image: videoRef.current }); },
+              width: 640, height: 480
+            });
+            cam.start();
+            cameraRef.current = cam;
+          } else {
+            async function loop() {
+              if (!videoRef.current || !poseRef.current) return;
+              await poseRef.current.send({ image: videoRef.current });
+              cameraRef.current = requestAnimationFrame(loop);
+            }
+            loop();
+          }
+          setActive(true);
+        } catch (e) { setCamErr("Camera access denied or unavailable: " + e.message); }
+      }
+
+      function stopCamera() {
+        if (cameraRef.current) {
+          if (typeof cameraRef.current.stop === "function") cameraRef.current.stop();
+          else cancelAnimationFrame(cameraRef.current);
+          cameraRef.current = null;
+        }
+        if (videoRef.current?.srcObject) {
+          videoRef.current.srcObject.getTracks().forEach(t => t.stop());
+          videoRef.current.srcObject = null;
+        }
+        setActive(false);
+        bufferRef.current = [];
+        setFrameCount(0);
+      }
+
+      function pushCameraComment(message) {
+        const entry = {
+          id: Date.now(),
+          timestamp: nowLabel(),
+          comment: `[${bodyTarget.toUpperCase()}] ${message}`,
+        };
+        setCameraComments(current => [entry, ...current].slice(0, 20));
+        apiFetch('/comments', {
+          method: 'POST',
+          body: JSON.stringify({ section: 'camera', movement_id: 'camera_live', comment: `[${bodyTarget.toUpperCase()}] ${message}`, author: 'Rehab AI', timestamp: new Date().toISOString() }),
+        }).catch(() => { });
+      }
+
+      async function saveCameraHistory() {
+        try {
+          const payload = {
+            section: 'camera',
+            title: `Camera ${bodyTarget.toUpperCase()} session ${new Date().toLocaleString()}`,
+            video_url: cameraVideoUrl,
+            movement_target: bodyTarget,
+            data: {
+              target: bodyTarget,
+              video_url: cameraVideoUrl,
+              angles,
+              prediction,
+              comments: cameraComments,
+              saved_at: new Date().toISOString(),
+            },
+          };
+          const res = await apiFetch('/history', { method: 'POST', body: JSON.stringify(payload) });
+          setCameraHistory(current => [res, ...current]);
+          setSaveMessage('Camera session saved.');
+          setTimeout(() => setSaveMessage(''), 2500);
+        } catch (ex) {
+          setSaveMessage('Failed to save camera session: ' + ex.message);
+        }
+      }
+
+      async function loadCameraHistory() {
+        try {
+          const res = await apiFetch('/history?section=camera');
+          setCameraHistory(res.results || []);
+        } catch (ex) {
+          console.warn('Could not fetch camera history', ex.message);
+        }
+      }
+
+      async function deleteCameraHistory(id) {
+        try {
+          await apiFetch(`/history/${id}`, { method: 'DELETE' });
+          setCameraHistory(current => current.filter(h => h.id !== id));
+        } catch (ex) {
+          console.warn('Could not delete history', ex.message);
+        }
+      }
+
+      const angleColor = a => a < 90 ? "#68d391" : a < 130 ? "#ecc94b" : "#fc8181";
+      const angleRows = angles ? (
+        bodyTarget === "knee" ? [["Knee Left", angles.kneeL], ["Knee Right", angles.kneeR]] :
+          bodyTarget === "leg" ? [["Knee Left", angles.kneeL], ["Knee Right", angles.kneeR], ["Hip Left", angles.hipL]] :
+            [["Knee Left", angles.kneeL], ["Knee Right", angles.kneeR], ["Hip Left", angles.hipL], ["Elbow Left", angles.elbowL]]
+      ) : [];
+
+      return (
+        <div>
+          <SectionTitle>Camera AI — Live Pose Detection</SectionTitle>
+
+          {/* Status + controls */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: mpStatus === "ready" ? "#48bb78" : "#ecc94b", animation: mpStatus === "loading" ? "pulse 1s infinite" : "none" }} />
+              <span style={{ fontSize: 12, color: "#8892a4" }}>MediaPipe: {mpStatus}</span>
+            </div>
+            {active && <><div style={{ width: 8, height: 8, borderRadius: "50%", background: "#fc8181", animation: "pulse 1s infinite" }} />
+              <span style={{ fontSize: 12, color: "#fc8181" }}>LIVE</span>
+              <span style={{ fontSize: 12, color: "#6b7280" }}>{fps} fps · {frameCount} frames</span></>}
+            <Btn color="#276749" onClick={startCamera} disabled={active || mpStatus !== "ready"} small>▶ Start Camera</Btn>
+            <Btn color="#7f1d1d" onClick={stopCamera} disabled={!active} small>⏹ Stop</Btn>
+            {predLoading && <><Spinner /><span style={{ fontSize: 12, color: "#6b7280" }}>Predicting…</span></>}
+          </div>
+
+          <Card style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Camera Target & Demo</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <Field label="Target area">
+                <select value={bodyTarget} onChange={e => setBodyTarget(e.target.value)}>
+                  <option value="knee">Knee only</option>
+                  <option value="leg">Leg (Knee + Hip)</option>
+                  <option value="full">Full body</option>
+                </select>
+              </Field>
+              <Field label="YouTube URL"><input value={ytLink} onChange={e => setYtLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              <Btn color="#5b8def" onClick={() => setCameraVideoUrl(ytLink)} small>Save YouTube Demo</Btn>
+              <Btn onClick={() => loadCameraHistory()} small>Refresh History</Btn>
+              <Btn color="#6b7280" onClick={() => { setCameraComments([]); setPrediction(null); setAngles(null); setFrameCount(0); setSaveMessage('Session reset'); setTimeout(() => setSaveMessage(''), 2000); }} small>Reset</Btn>
+              <Btn color="#48bb78" onClick={saveCameraHistory} small>Save Camera Session</Btn>
+            </div>
+            {saveMessage && <p style={{ marginTop: 10, color: '#68d391', fontSize: 12 }}>{saveMessage}</p>}
+            <YouTubeEmbed url={cameraVideoUrl} />
+          </Card>
+
+          <Alert msg={camErr} />
+
+          <div className="grid-2">
+            {/* Video canvas */}
+            <Card style={{ padding: 8 }}>
+              <div style={{ position: "relative", background: "#0a0c14", borderRadius: 8, overflow: "hidden", minHeight: 200 }}>
+                <video ref={videoRef} style={{ display: "none" }} playsInline muted />
+                <canvas ref={canvasRef} style={{ width: "100%", display: "block", borderRadius: 8 }} />
+                {!active && (
+                  <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "#4a5568" }}>
+                    <div style={{ fontSize: 48, marginBottom: 8 }}>📷</div>
+                    <p style={{ fontSize: 13 }}>Camera feed will appear here</p>
+                    <p style={{ fontSize: 11, marginTop: 4, color: "#2d3450" }}>Requires browser camera permission</p>
+                  </div>
+                )}
+              </div>
+              <p style={{ fontSize: 11, color: "#4a5568", marginTop: 6, textAlign: "center" }}>
+                Skeleton overlay: 33 MediaPipe landmarks · joint angles computed in real-time
+              </p>
+            </Card>
+
+            {/* Right panel: joints + prediction */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* Joint angles */}
+              <Card>
+                <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 12 }}>Joint Angles (live)</h3>
+                {angles ? (
+                  angleRows.map(([name, val]) => (
+                    <div key={name} style={{ marginBottom: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+                        <span style={{ fontSize: 12, color: "#8892a4" }}>{name}</span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: angleColor(val) }}>{val}°</span>
+                      </div>
+                      <div style={{ height: 6, background: "#1a1d27", borderRadius: 3, overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: Math.min(100, val / 180 * 100) + "%", background: angleColor(val), borderRadius: 3, transition: "width .15s" }} />
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p style={{ fontSize: 12, color: "#4a5568" }}>Start camera to see live joint angles</p>
+                )}
+              </Card>
+              {/* Demo + Comment */}
+              <Card>
+                <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 12 }}>Correct Movement Demo & Feedback</h3>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  {cameraVideoUrl ? <YouTubeEmbed url={cameraVideoUrl} /> : <video id="camera_demo_video" src="/static/videos/correct_move_camera.mp4" controls style={{ maxWidth: 320, borderRadius: 8, background: '#000' }} />}
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: 13, color: '#6b7280' }}>Set your YouTube demo in the Camera Target & Demo card above, then compare with live feedback.</p>
+                    <div style={{ marginTop: 8 }}>
+                      <Field label="Author"><input value={demoAuthor} onChange={e => setDemoAuthor(e.target.value)} placeholder="Your name" /></Field>
+                      <Field label="Comment"><textarea value={demoComment} onChange={e => setDemoComment(e.target.value)} rows={3} placeholder="Feedback or tips about the movement" /></Field>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <Btn onClick={async () => {
+                          try {
+                            await apiFetch('/comments', { method: 'POST', body: JSON.stringify({ session_id: null, exercise_id: null, movement_id: 'camera_demo', author: demoAuthor || 'anonymous', comment: demoComment, section: 'camera' }) });
+                            alert('Comment saved'); setDemoComment(''); setDemoAuthor('');
+                          } catch (e) { alert('Failed to save comment: ' + e.message); }
+                        }}>Save Comment</Btn>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+              <DemoModal open={demoOpen} onClose={() => setDemoOpen(false)} src={cameraVideoUrl || "/static/videos/correct_move_camera.mp4"} title="Camera Demo: Correct Movement" />
+
+              <Card>
+                <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 12 }}>Camera Session History</h3>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Btn onClick={saveCameraHistory} small>Save Current Session</Btn>
+                  <Btn onClick={loadCameraHistory} small>Refresh Saved History</Btn>
+                  <Btn color="#6b7280" onClick={() => { setCameraComments([]); setPrediction(null); setAngles(null); setFrameCount(0); setSaveMessage('Session reset'); setTimeout(() => setSaveMessage(''), 2000); }} small>Redo Session</Btn>
+                </div>
+                {cameraHistory.length > 0 ? (
+                  <div style={{ marginTop: 12, maxHeight: 220, overflowY: 'auto' }}>
+                    {cameraHistory.map(item => (
+                      <div key={item.id} style={{ border: '1px solid #2d3450', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 700 }}>{item.title}</div>
+                            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.movement_target?.toUpperCase() || 'full'}</div>
+                          </div>
+                          <Btn color="#7f1d1d" onClick={() => deleteCameraHistory(item.id)} small>Delete</Btn>
+                        </div>
+                        {item.video_url && <div style={{ marginTop: 8, fontSize: 11, color: '#4a5568' }}>Video: {item.video_url}</div>}
+                        <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.created_at}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 12, color: '#4a5568', marginTop: 10 }}>No saved camera sessions yet.</p>
+                )}
+              </Card>
+
+              <Card>
+                <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 12 }}>Live Movement Comments</h3>
+                {cameraComments.length === 0 ? (
+                  <p style={{ fontSize: 12, color: '#4a5568' }}>Comments appear while you perform the movement.</p>
+                ) : (
+                  cameraComments.map((c, index) => (
+                    <div key={c.id} style={{ marginBottom: 10, borderRadius: 10, padding: 10, background: '#0e1728', border: '1px solid #1f2b46' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <div style={{ fontSize: 12, color: '#cbd5e1' }}>{c.comment}</div>
+                        <div style={{ fontSize: 11, color: '#6b7280' }}>{c.timestamp}</div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </Card>
+
+              {/* AI Prediction result */}
+              <Card>
+                <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 12 }}>Live AI Prediction</h3>
+                {prediction ? (
+                  <div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                      <Badge color={prediction.correctness === "correct" ? "#48bb78" : "#fc8181"}>{prediction.correctness?.toUpperCase()}</Badge>
+                      <Badge color="#5b8def">Score: {prediction.score?.toFixed(1)}%</Badge>
+                      <Badge color="#b794f4">Conf: {(prediction.confidence * 100)?.toFixed(1)}%</Badge>
+                      {prediction.movement && <Badge color="#ed8936">{prediction.movement}</Badge>}
+                    </div>
+                    <div style={{ background: prediction.correctness === "correct" ? "#0d2b1a" : "#2d1515", borderRadius: 8, padding: "10px 14px", fontSize: 13 }}>
+                      {prediction.correctness === "correct"
+                        ? "✅ Good form! Keep it up."
+                        : "⚠️ Adjust your posture — check joint angles above."}
+                    </div>
+                    <p style={{ fontSize: 11, color: "#4a5568", marginTop: 8 }}>
+                      Auto-predicts every 1s · sends [30 × 99] feature matrix to /ai/predict
+                    </p>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: 12, color: "#4a5568" }}>Prediction will appear after 30 frames are buffered (~1 second)</p>
+                )}
+              </Card>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Device Sensors ───────────────────────────────────────────────────────────
+    function DeviceSensors() {
+      const [motion, setMotion] = React.useState({ ax: 0, ay: 0, az: 0, gx: 0, gy: 0, gz: 0 });
+      const [orient, setOrient] = React.useState({ alpha: 0, beta: 0, gamma: 0 });
+      const [history, setHistory] = React.useState([]);
+      const [listening, setListening] = React.useState(false);
+      const [motionOk, setMotionOk] = React.useState(null);
+      const [battery, setBattery] = React.useState(null);
+      const [network, setNetwork] = React.useState(null);
+      const [deviceInfo, setDeviceInfo] = React.useState({});
+      const [sendResult, setSendResult] = React.useState(null);
+      const [autoSend, setAutoSend] = React.useState(false);
+      const [demoOpenDevice, setDemoOpenDevice] = React.useState(false);
+      const [demoCommentDevice, setDemoCommentDevice] = React.useState("");
+      const [demoAuthorDevice, setDemoAuthorDevice] = React.useState("");
+      const [ytLinkDevice, setYtLinkDevice] = React.useState("");
+      const [deviceVideoUrl, setDeviceVideoUrl] = React.useState("");
+      const [deviceTarget, setDeviceTarget] = React.useState("knee");
+      const [deviceComments, setDeviceComments] = React.useState([]);
+      const [deviceHistory, setDeviceHistory] = React.useState([]);
+      const [deviceSaveMessage, setDeviceSaveMessage] = React.useState("");
+      const autoRef = React.useRef(null);
+      const handleMotionRef = React.useRef(null);
+      const handleOrientRef = React.useRef(null);
+
+      // Gather static device info on mount
+      React.useEffect(() => {
+        const info = {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          language: navigator.language,
+          cores: navigator.hardwareConcurrency,
+          memory: navigator.deviceMemory ? navigator.deviceMemory + " GB" : "unknown",
+          screenW: screen.width,
+          screenH: screen.height,
+          pixelRatio: window.devicePixelRatio,
+          touchSupport: "ontouchstart" in window,
+          online: navigator.onLine,
+        };
+        setDeviceInfo(info);
+
+        // Battery API
+        if (navigator.getBattery) {
+          navigator.getBattery().then(b => {
+            const update = () => setBattery({ level: Math.round(b.level * 100), charging: b.charging });
+            update();
+            b.addEventListener("levelchange", update);
+            b.addEventListener("chargingchange", update);
+          }).catch(() => { });
+        }
+
+        // Network info
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn) {
+          const readConn = () => setNetwork({ type: conn.effectiveType || conn.type, downlink: conn.downlink, rtt: conn.rtt });
+          readConn();
+          conn.addEventListener("change", readConn);
+        }
+
+        setMotionOk("DeviceMotionEvent" in window);
+
+        return () => stopListening();
+      }, []);
+
+      // Auto-send interval
+      React.useEffect(() => {
+        if (autoSend && listening) {
+          autoRef.current = setInterval(() => sendToBackend(), 2000);
+        } else {
+          clearInterval(autoRef.current);
+        }
+        return () => clearInterval(autoRef.current);
+      }, [autoSend, listening, motion]);
+
+      function startListening() {
+        // iOS 13+ needs explicit permission
+        if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          DeviceMotionEvent.requestPermission().then(p => {
+            if (p === "granted") attachListeners();
+            else alert("Permission denied for device motion.");
+          });
+        } else {
+          attachListeners();
+        }
+      }
+
+      function attachListeners() {
+        handleMotionRef.current = (e) => {
+          const acc = e.accelerationIncludingGravity || e.acceleration || {};
+          const rot = e.rotationRate || {};
+          const reading = {
+            ax: +((acc.x || 0).toFixed(3)),
+            ay: +((acc.y || 0).toFixed(3)),
+            az: +((acc.z || 0).toFixed(3)),
+            gx: +((rot.alpha || 0).toFixed(3)),
+            gy: +((rot.beta || 0).toFixed(3)),
+            gz: +((rot.gamma || 0).toFixed(3)),
+          };
+          setMotion(reading);
+          setHistory(h => [...h.slice(-59), reading]);
+        };
+        handleOrientRef.current = (e) => {
+          setOrient({ alpha: +((e.alpha || 0).toFixed(1)), beta: +((e.beta || 0).toFixed(1)), gamma: +((e.gamma || 0).toFixed(1)) });
+        };
+        window.addEventListener("devicemotion", handleMotionRef.current);
+        window.addEventListener("deviceorientation", handleOrientRef.current);
+        setListening(true);
+      }
+
+      function stopListening() {
+        if (handleMotionRef.current) window.removeEventListener("devicemotion", handleMotionRef.current);
+        if (handleOrientRef.current) window.removeEventListener("deviceorientation", handleOrientRef.current);
+        setListening(false);
+        setAutoSend(false);
+        clearInterval(autoRef.current);
+      }
+
+      async function sendToBackend() {
+        try {
+          const payload = {
+            sensor_type: "device_motion",
+            target: deviceTarget,
+            ...motion,
+            qx: 0,
+            qy: 0,
+            qz: Math.sin(orient.gamma * Math.PI / 360),
+            qw: Math.cos(orient.gamma * Math.PI / 360),
+            alpha: orient.alpha,
+            beta: orient.beta,
+            gamma: orient.gamma,
+            timestamp: new Date().toISOString(),
+          };
+          const r = await apiFetch("/sensor/ingest", {
+            method: "POST", body: JSON.stringify({ sensor_data: [payload] })
+          });
+          setSendResult(r);
+          setDeviceComments(current => [{ id: Date.now(), timestamp: nowLabel(), comment: `${deviceTarget.toUpperCase()} sample: ax=${payload.ax}, ay=${payload.ay}, az=${payload.az}` }, ...current].slice(0, 20));
+          apiFetch('/comments', {
+            method: 'POST',
+            body: JSON.stringify({ section: 'device', movement_id: `device_${deviceTarget}`, comment: `Device ${deviceTarget} reading: ax=${payload.ax}, ay=${payload.ay}, az=${payload.az}`, author: 'Rehab AI', timestamp: payload.timestamp })
+          }).catch(() => { });
+        } catch (e) { setSendResult({ error: e.message }); }
+      }
+
+      async function saveDeviceHistory() {
+        try {
+          const payload = {
+            section: 'device',
+            title: `Device ${deviceTarget.toUpperCase()} session ${new Date().toLocaleString()}`,
+            video_url: deviceVideoUrl,
+            movement_target: deviceTarget,
+            data: { motion, target: deviceTarget, comments: deviceComments, video_url: deviceVideoUrl, saved_at: new Date().toISOString() },
+          };
+          const res = await apiFetch('/history', { method: 'POST', body: JSON.stringify(payload) });
+          setDeviceHistory(current => [res, ...current]);
+          setDeviceSaveMessage('Device session saved.');
+          setTimeout(() => setDeviceSaveMessage(''), 2500);
+        } catch (ex) {
+          setDeviceSaveMessage('Failed to save device session: ' + ex.message);
+        }
+      }
+
+      async function loadDeviceHistory() {
+        try {
+          const res = await apiFetch('/history?section=device');
+          setDeviceHistory(res.results || []);
+        } catch (ex) {
+          console.warn('Could not fetch device history', ex.message);
+        }
+      }
+
+      async function deleteDeviceHistory(id) {
+        try {
+          await apiFetch(`/history/${id}`, { method: 'DELETE' });
+          setDeviceHistory(current => current.filter(h => h.id !== id));
+        } catch (ex) {
+          console.warn('Could not delete device history', ex.message);
+        }
+      }
+
+      // SVG sparkline for sensor history
+      function Sparkline({ data, color, height = 40 }) {
+        if (!data.length) return <div style={{ height, background: "#141726", borderRadius: 4 }} />;
+        const w = 200, h = height, pad = 2;
+        const min = Math.min(...data), max = Math.max(...data);
+        const range = max - min || 1;
+        const pts = data.map((v, i) => {
+          const x = pad + (i / (data.length - 1 || 1)) * (w - pad * 2);
+          const y = h - pad - ((v - min) / range) * (h - pad * 2);
+          return `${x},${y}`;
+        }).join(" ");
+        return (
+          <svg width="100%" viewBox={`0 0 ${w} ${h}`} style={{ display: "block" }}>
+            <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" />
+          </svg>
+        );
+      }
+
+      // Bar gauge
+      const Gauge = ({ value, max, color, label }) => (
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+            <span style={{ fontSize: 11, color: "#8892a4" }}>{label}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color }}>{value}</span>
+          </div>
+          <div style={{ height: 5, background: "#1a1d27", borderRadius: 3, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: Math.min(100, Math.abs(value) / max * 100) + "%", background: color, borderRadius: 3, transition: "width .1s" }} />
+          </div>
+        </div>
+      );
+
+      return (
+        <div>
+          <SectionTitle>Device Sensors</SectionTitle>
+
+          {/* Controls row */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18, flexWrap: "wrap" }}>
+            {motionOk === false && (
+              <span style={{ fontSize: 12, color: "#ecc94b" }}>⚠ DeviceMotion not available on this device/browser</span>
+            )}
+            {motionOk && !listening && <Btn color="#276749" onClick={startListening} small>▶ Start Sensors</Btn>}
+            {listening && <Btn color="#7f1d1d" onClick={stopListening} small>⏹ Stop</Btn>}
+            {listening && (
+              <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", margin: 0 }}>
+                <input type="checkbox" checked={autoSend} onChange={e => setAutoSend(e.target.checked)} style={{ width: "auto", accentColor: "#5b8def" }} />
+                <span style={{ fontSize: 12, color: "#8892a4" }}>Auto-send to backend every 2s</span>
+              </label>
+            )}
+            {listening && <Btn color="#5b8def" onClick={sendToBackend} small>Send Now</Btn>}
+            {listening && <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#fc8181", animation: "pulse 1s infinite" }} />}
+          </div>
+          <Card style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Device Target & Demo</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <Field label="Target area">
+                <select value={deviceTarget} onChange={e => setDeviceTarget(e.target.value)}>
+                  <option value="knee">Knee only</option>
+                  <option value="leg">Leg (Knee + Hip)</option>
+                  <option value="full">Full body</option>
+                </select>
+              </Field>
+              <Field label="YouTube URL"><input value={ytLinkDevice} onChange={e => setYtLinkDevice(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              <Btn color="#5b8def" onClick={() => setDeviceVideoUrl(ytLinkDevice)} small>Save YouTube Demo</Btn>
+              <Btn onClick={() => loadDeviceHistory()} small>Refresh History</Btn>
+              <Btn color="#6b7280" onClick={() => { setDeviceComments([]); setSendResult(null); setDeviceSaveMessage('Device session reset'); setTimeout(() => setDeviceSaveMessage(''), 2500); }} small>Reset</Btn>
+              <Btn color="#48bb78" onClick={saveDeviceHistory} small>Save Device Session</Btn>
+            </div>
+            {deviceSaveMessage && <p style={{ marginTop: 10, color: '#68d391', fontSize: 12 }}>{deviceSaveMessage}</p>}
+            <YouTubeEmbed url={deviceVideoUrl} />
+          </Card>
+          <div className="grid-2" style={{ marginBottom: 16 }}>
+            {/* Accelerometer */}
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 14 }}>Accelerometer (m/s²)</h3>
+              <Gauge value={motion.ax} max={20} color="#5b8def" label="ax (X-axis)" />
+              <Gauge value={motion.ay} max={20} color="#48bb78" label="ay (Y-axis)" />
+              <Gauge value={motion.az} max={20} color="#b794f4" label="az (Z-axis)" />
+              <div style={{ marginTop: 10 }}>
+                <p style={{ fontSize: 11, color: "#4a5568", marginBottom: 4 }}>ax history</p>
+                <Sparkline data={history.map(h => h.ax)} color="#5b8def" />
+              </div>
+              {!listening && <p style={{ fontSize: 11, color: "#4a5568", marginTop: 8 }}>
+                Works best on mobile. On desktop browsers, values may be zero.
+              </p>}
+            </Card>
+
+            {/* Gyroscope + Orientation */}
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 14 }}>Gyroscope (°/s)</h3>
+              <Gauge value={motion.gx} max={360} color="#ed8936" label="gx (α rotation)" />
+              <Gauge value={motion.gy} max={360} color="#68d391" label="gy (β rotation)" />
+              <Gauge value={motion.gz} max={360} color="#fc8181" label="gz (γ rotation)" />
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", margin: "14px 0 10px" }}>Orientation (°)</h3>
+              <div style={{ display: "flex", gap: 10 }}>
+                {[["α", orient.alpha, "#ed8936"], ["β", orient.beta, "#68d391"], ["γ", orient.gamma, "#fc8181"]].map(([n, v, c]) => (
+                  <div key={n} style={{ flex: 1, background: "#1a1d27", borderRadius: 8, padding: "10px", textAlign: "center" }}>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: c }}>{v}°</div>
+                    <div style={{ fontSize: 11, color: "#4a5568" }}>{n}</div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <div className="grid-2">
+            {/* Battery + Network */}
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 14 }}>Battery & Network</h3>
+              {battery ? (
+                <div style={{ marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ fontSize: 13, color: "#8892a4" }}>Battery</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: battery.level > 20 ? "#48bb78" : "#fc8181" }}>
+                      {battery.level}% {battery.charging ? "⚡ Charging" : "🔋"}
+                    </span>
+                  </div>
+                  <div style={{ height: 8, background: "#1a1d27", borderRadius: 4, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: battery.level + "%", background: battery.level > 20 ? "#48bb78" : "#fc8181", borderRadius: 4, transition: "width .3s" }} />
+                  </div>
+                </div>
+              ) : <p style={{ fontSize: 12, color: "#4a5568", marginBottom: 14 }}>Battery API not available</p>}
+              {network ? (
+                <div style={{ fontSize: 12, color: "#8892a4", lineHeight: 2 }}>
+                  <div>Type: <span style={{ color: "#e2e8f0" }}>{network.type}</span></div>
+                  <div>Downlink: <span style={{ color: "#e2e8f0" }}>{network.downlink} Mbps</span></div>
+                  <div>RTT: <span style={{ color: "#e2e8f0" }}>{network.rtt} ms</span></div>
+                </div>
+              ) : <p style={{ fontSize: 12, color: "#4a5568" }}>Network Info API not available</p>}
+              {sendResult && (
+                <div style={{ marginTop: 12 }}>
+                  <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 4 }}>Last send result:</p>
+                  <pre style={{ fontSize: 11 }}>{JSON.stringify(sendResult, null, 2)}</pre>
+                </div>
+              )}
+            </Card>
+            <Card style={{ marginTop: 16 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Device Session History</h3>
+              {deviceHistory.length === 0 ? (
+                <p style={{ fontSize: 12, color: '#4a5568' }}>No device history saved yet.</p>
+              ) : (
+                <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+                  {deviceHistory.map(item => (
+                    <div key={item.id} style={{ border: '1px solid #1e2335', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700 }}>{item.title}</div>
+                          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.movement_target?.toUpperCase() || 'full'}</div>
+                        </div>
+                        <Btn color='#7f1d1d' onClick={() => deleteDeviceHistory(item.id)} small>Delete</Btn>
+                      </div>
+                      {item.video_url && <div style={{ marginTop: 8, fontSize: 11, color: '#4a5568' }}>Video: {item.video_url}</div>}
+                      <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.created_at}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {/* Device info */}
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: "#a8b8d8", marginBottom: 14 }}>Device Info</h3>
+              <div style={{ fontSize: 12, lineHeight: 2.2 }}>
+                {[
+                  ["Platform", deviceInfo.platform],
+                  ["CPU Cores", deviceInfo.cores],
+                  ["RAM", deviceInfo.memory],
+                  ["Screen", `${deviceInfo.screenW} × ${deviceInfo.screenH}`],
+                  ["Pixel Ratio", deviceInfo.pixelRatio],
+                  ["Touch", deviceInfo.touchSupport ? "Yes" : "No"],
+                  ["Language", deviceInfo.language],
+                  ["Online", deviceInfo.online ? "Yes" : "No"],
+                ].map(([k, v]) => (
+                  <div key={k} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #1e2236", paddingBottom: 2 }}>
+                    <span style={{ color: "#6b7280" }}>{k}</span>
+                    <span style={{ color: "#e2e8f0", fontWeight: 500 }}>{v}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+          <Card style={{ marginTop: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Device Live Notes</h3>
+            {deviceComments.length === 0 ? (
+              <p style={{ fontSize: 12, color: '#4a5568' }}>Live device readings and comments will appear here.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {deviceComments.map(c => (
+                  <div key={c.id} style={{ background: '#0f1724', border: '1px solid #1f2b46', borderRadius: 10, padding: 10 }}>
+                    <div style={{ fontSize: 13, color: '#cbd5e1' }}>{c.comment}</div>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{c.timestamp}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      );
+    }
+
+    // ─── Patients ─────────────────────────────────────────────────────────────────
+    function Patients() {
+      const [patientId, setPatientId] = React.useState("1");
+      const [result, setResult] = React.useState(null);
+      const [loading, setLoading] = React.useState(false);
+      const [err, setErr] = React.useState("");
+      async function fetch() {
+        setErr(""); setLoading(true); setResult(null);
+        try { setResult(await apiFetch(`/patient/progress/${patientId}`)); }
+        catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+      return (
+        <div>
+          <SectionTitle>Patient Management</SectionTitle>
+          <div className="grid-2">
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Patient Progress</h3>
+              <Field label="Patient ID"><input type="number" value={patientId} onChange={e => setPatientId(e.target.value)} min="1" /></Field>
+              <Btn onClick={fetch} disabled={loading}>{loading ? <Spinner /> : "Get Progress"}</Btn>
+              <Alert msg={err} />
+              {result && <pre style={{ marginTop: 12 }}>{JSON.stringify(result, null, 2)}</pre>}
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Quick Info</h3>
+              <p style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.8 }}>
+                Patient progress includes exercise history, AI analysis, joint angle tracking, and sensor data. Use Sessions to start rehabilitation sessions and Rehab Exercises for detailed frame data.
+              </p>
+              <div style={{ marginTop: 16 }}><Badge color="#48bb78">GET /patient/progress/:id</Badge></div>
+            </Card>
+          </div>
+          <Card style={{ marginTop: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Daily Report</h3>
+            <Field label="Patient ID"><input type="number" value={patientId} onChange={e => setPatientId(e.target.value)} /></Field>
+            <Field label="Summary"><textarea id="daily_summary" placeholder="Short summary for today's session" rows={4}></textarea></Field>
+            <Field label="Improvement %"><input id="daily_imp" type="number" placeholder="e.g. 12.5" /></Field>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Btn onClick={async () => {
+                try {
+                  const summary = document.getElementById('daily_summary').value;
+                  const improvements = parseFloat(document.getElementById('daily_imp').value) || null;
+                  const res = await apiFetch('/reports/daily', { method: 'POST', body: JSON.stringify({ patient_id: parseInt(patientId || '0') || 0, summary, improvements }) });
+                  alert('Report submitted (id=' + res.id + ')');
+                } catch (e) { alert('Failed to submit report: ' + e.message); }
+              }}>Submit Daily Report</Btn>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // ─── Sessions ─────────────────────────────────────────────────────────────────
+    function Sessions() {
+      const [patientId, setPatientId] = React.useState("1");
+      const [deviceId, setDeviceId] = React.useState("device-001");
+      const [sessionId, setSessionId] = React.useState("1");
+      const [histId, setHistId] = React.useState("1");
+      const [startResult, setStartResult] = React.useState(null);
+      const [endResult, setEndResult] = React.useState(null);
+      const [histResult, setHistResult] = React.useState(null);
+      const [loading, setLoading] = React.useState({});
+      const [errors, setErrors] = React.useState({});
+
+      async function startSession() {
+        setErrors({}); setStartResult(null); setLoading(l => ({ ...l, start: true }));
+        try { setStartResult(await apiFetch("/session/start", { method: "POST", body: JSON.stringify({ patient_id: parseInt(patientId), device_id: deviceId }) })); }
+        catch (ex) { setErrors(e => ({ ...e, start: ex.message })); }
+        setLoading(l => ({ ...l, start: false }));
+      }
+      async function endSession() {
+        setErrors({}); setEndResult(null); setLoading(l => ({ ...l, end: true }));
+        try { setEndResult(await apiFetch("/session/end", { method: "POST", body: JSON.stringify({ session_id: parseInt(sessionId) }) })); }
+        catch (ex) { setErrors(e => ({ ...e, end: ex.message })); }
+        setLoading(l => ({ ...l, end: false }));
+      }
+      async function getHistory() {
+        setErrors({}); setHistResult(null); setLoading(l => ({ ...l, hist: true }));
+        try { setHistResult(await apiFetch(`/session/history/${histId}`)); }
+        catch (ex) { setErrors(e => ({ ...e, hist: ex.message })); }
+        setLoading(l => ({ ...l, hist: false }));
+      }
+
+      return (
+        <div>
+          <SectionTitle>Session Management</SectionTitle>
+          <div className="grid-2" style={{ marginBottom: 16 }}>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#68d391" }}>▶ Start Session</h3>
+              <Field label="Patient ID"><input type="number" value={patientId} onChange={e => setPatientId(e.target.value)} /></Field>
+              <Field label="Device ID"><input type="text" value={deviceId} onChange={e => setDeviceId(e.target.value)} /></Field>
+              <Btn color="#276749" onClick={startSession} disabled={loading.start}>{loading.start ? <Spinner /> : "Start Session"}</Btn>
+              <Alert msg={errors.start} />
+              {startResult && <pre style={{ marginTop: 10 }}>{JSON.stringify(startResult, null, 2)}</pre>}
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#fc8181" }}>⏹ End Session</h3>
+              <Field label="Session ID"><input type="number" value={sessionId} onChange={e => setSessionId(e.target.value)} /></Field>
+              <Btn color="#7f1d1d" onClick={endSession} disabled={loading.end}>{loading.end ? <Spinner /> : "End Session"}</Btn>
+              <Alert msg={errors.end} />
+              {endResult && <pre style={{ marginTop: 10 }}>{JSON.stringify(endResult, null, 2)}</pre>}
+            </Card>
+          </div>
+          <Card>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>📜 Session History</h3>
+            <div style={{ display: "flex", gap: 10 }}>
+              <div style={{ flex: 1 }}><Field label="Session ID"><input type="number" value={histId} onChange={e => setHistId(e.target.value)} /></Field></div>
+              <div style={{ paddingTop: 22 }}><Btn onClick={getHistory} disabled={loading.hist}>{loading.hist ? <Spinner /> : "Get History"}</Btn></div>
+            </div>
+            <Alert msg={errors.hist} />
+            {histResult && <pre style={{ marginTop: 10 }}>{JSON.stringify(histResult, null, 2)}</pre>}
+          </Card>
+        </div>
+      );
+    }
+
+    // ─── Reports ───────────────────────────────────────────────────────────────
+    function Reports() {
+      const [patientId, setPatientId] = React.useState('1');
+      const [reports, setReports] = React.useState(null);
+      const [loading, setLoading] = React.useState(false);
+
+      async function fetchReports() {
+        setLoading(true);
+        try {
+          const res = await apiFetch('/reports?patient_id=' + encodeURIComponent(patientId));
+          setReports(res.results);
+        } catch (e) { alert('Failed to fetch reports: ' + e.message); }
+        setLoading(false);
+      }
+
+      async function sendFeedback(reportId) {
+        const doctor = prompt('Your name (doctor)');
+        const notes = prompt('Feedback notes');
+        if (!doctor || !notes) return;
+        try {
+          await apiFetch(`/reports/${reportId}/feedback`, { method: 'POST', body: JSON.stringify({ doctor, notes }) });
+          alert('Feedback submitted');
+          fetchReports();
+        } catch (e) { alert('Failed to submit feedback: ' + e.message); }
+      }
+
+      return (
+        <div>
+          <SectionTitle>Reports</SectionTitle>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+            <Field label="Patient ID"><input value={patientId} onChange={e => setPatientId(e.target.value)} /></Field>
+            <div style={{ paddingTop: 22 }}><Btn onClick={fetchReports} disabled={loading}>{loading ? <Spinner /> : 'Fetch'}</Btn></div>
+          </div>
+          {reports && reports.length === 0 && <p style={{ color: '#6b7280' }}>No reports found</p>}
+          {reports && reports.map(r => (
+            <Card key={r.id} style={{ marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>{r.date} — Report #{r.id}</div>
+                  <div style={{ color: '#6b7280', marginTop: 6 }}>{r.summary}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontWeight: 700 }}>{r.improvements || '-'}%</div>
+                  <div style={{ marginTop: 8 }}><Btn onClick={() => sendFeedback(r.id)} small>Doctor Feedback</Btn></div>
+                </div>
+              </div>
+              {r.doctor_feedback && r.doctor_feedback.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 12, color: '#8892a4' }}>Doctor Feedback</div>
+                  {r.doctor_feedback.map((f, i) => (
+                    <div key={i} style={{ background: '#0f1724', padding: 8, borderRadius: 6, marginTop: 6 }}>{f.doctor}: {f.notes}</div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    // ─── AI Prediction ────────────────────────────────────────────────────────────
+    const DEMO_SEQ = () => Array.from({ length: 30 }, () => Array.from({ length: 99 }, () => parseFloat((Math.random() * 2 - 1).toFixed(4))));
+
+    function AIPredict() {
+      const [seqJson, setSeqJson] = React.useState("");
+      const [result, setResult] = React.useState(null);
+      const [loading, setLoading] = React.useState(false);
+      const [err, setErr] = React.useState("");
+      const [endpoint, setEndpoint] = React.useState("/ai/predict");
+
+      async function runPredict() {
+        setErr(""); setResult(null); setLoading(true);
+        try {
+          const seq = JSON.parse(seqJson);
+          const body = endpoint === "/ai/predict" ? { movement_data: seq } : { camera_seq: seq };
+          setResult(await apiFetch(endpoint, { method: "POST", body: JSON.stringify(body) }));
+        } catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+
+      return (
+        <div>
+          <SectionTitle>AI Movement Prediction</SectionTitle>
+          <div className="grid-2">
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Run Prediction</h3>
+              <Field label="Endpoint">
+                <select value={endpoint} onChange={e => setEndpoint(e.target.value)}>
+                  <option value="/ai/predict">POST /ai/predict (predict_movement)</option>
+                  <option value="/ai/system/predict">POST /ai/system/predict (Predictor)</option>
+                </select>
+              </Field>
+              <Field label="Movement Sequence (JSON — shape [30, 99])">
+                <textarea value={seqJson} onChange={e => setSeqJson(e.target.value)} rows={6} placeholder='Paste [30][99] float array or use Load Demo' />
+              </Field>
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                <Btn color="#4a1d96" onClick={() => setSeqJson(JSON.stringify(DEMO_SEQ()))} small>Load Demo</Btn>
+                <Btn onClick={runPredict} disabled={loading || !seqJson}>{loading ? <Spinner /> : "Run Prediction"}</Btn>
+              </div>
+              <Alert msg={err} />
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Result</h3>
+              {result ? (
+                <div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+                    <Badge color={result.correctness === "correct" ? "#48bb78" : "#fc8181"}>{result.correctness?.toUpperCase()}</Badge>
+                    <Badge color="#5b8def">Score: {result.score?.toFixed(1)}%</Badge>
+                    <Badge color="#b794f4">Conf: {(result.confidence * 100)?.toFixed(1)}%</Badge>
+                    {result.movement && <Badge color="#ed8936">{result.movement}</Badge>}
+                  </div>
+                  <pre>{JSON.stringify(result, null, 2)}</pre>
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 180, color: "#4a5568" }}>
+                  <div style={{ fontSize: 40, marginBottom: 10 }}>🤖</div>
+                  <p style={{ fontSize: 13 }}>No prediction yet. Load demo and run.</p>
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Sensors ──────────────────────────────────────────────────────────────────
+    const DEMO_SENSOR = [
+      { sensor_id: "IMU-001", ax: 0.12, ay: -0.05, az: 9.82, gx: 0.01, gy: -0.02, gz: 0.005, timestamp: new Date().toISOString() },
+      { sensor_id: "IMU-002", ax: 0.08, ay: 0.03, az: 9.79, gx: -0.01, gy: 0.01, gz: 0.002, timestamp: new Date().toISOString() },
+    ];
+
+    function Sensors() {
+      const [sensorJson, setSensorJson] = React.useState("");
+      const [result, setResult] = React.useState(null);
+      const [loading, setLoading] = React.useState(false);
+      const [err, setErr] = React.useState("");
+      const [demoOpenSensor, setDemoOpenSensor] = React.useState(false);
+      const [demoCommentSensor, setDemoCommentSensor] = React.useState("");
+      const [demoAuthorSensor, setDemoAuthorSensor] = React.useState("");
+      const [ytLinkSensor, setYtLinkSensor] = React.useState("");
+      const [sensorVideoUrl, setSensorVideoUrl] = React.useState("");
+      const [sensorTarget, setSensorTarget] = React.useState("knee");
+      const [sensorComments, setSensorComments] = React.useState([]);
+      const [sensorHistory, setSensorHistory] = React.useState([]);
+      const [sensorSaveMessage, setSensorSaveMessage] = React.useState("");
+      const [bleStatus, setBleStatus] = React.useState('disconnected');
+      const bleRef = React.useRef({ device: null, server: null, characteristic: null });
+
+      // Connect to a BLE IMU device using Web Bluetooth and forward notifications to backend
+      async function connectBLE(options = {}) {
+        setErr(''); setResult(null);
+        if (!navigator.bluetooth) { setErr('Web Bluetooth API not available in this browser.'); return; }
+        try {
+          setBleStatus('requesting');
+          const device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: options.acceptAllDevices ?? true,
+            optionalServices: options.services || []
+          });
+          setBleStatus('connecting');
+          const server = await device.gatt.connect();
+          // Attempt to find a notifiable characteristic (heuristic)
+          const services = await server.getPrimaryServices();
+          let char = null;
+          for (const s of services) {
+            try {
+              const chars = await s.getCharacteristics();
+              for (const c of chars) {
+                const props = c.properties;
+                if (props.notify || props.indicate) { char = c; break; }
+              }
+            } catch (e) { continue; }
+            if (char) break;
+          }
+          if (!char) { setErr('No notifiable characteristic found on device.'); setBleStatus('error'); return; }
+
+          await char.startNotifications();
+          char.addEventListener('characteristicvaluechanged', async (ev) => {
+            try {
+              const buf = ev.target.value;
+              // Try decode as UTF-8 JSON (device expected to send text packets)
+              const text = new TextDecoder().decode(buf);
+              let pkt = null;
+              try { pkt = JSON.parse(text); } catch { pkt = { raw: text }; }
+              // Forward to backend ingest endpoint
+              fetch('/sensor/ingest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sensor_data: [{ ...pkt, section: sensorTarget, target: sensorTarget }] }) }).catch(() => { });
+            } catch (e) { /* ignore parse errors */ }
+          });
+
+          bleRef.current = { device, server, characteristic: char };
+          setBleStatus('connected');
+        } catch (ex) {
+          setErr(ex.message || String(ex));
+          setBleStatus('error');
+        }
+      }
+
+      function disconnectBLE() {
+        try {
+          const cur = bleRef.current;
+          if (cur && cur.server && cur.server.connected) cur.server.disconnect();
+        } catch (e) { }
+        bleRef.current = { device: null, server: null, characteristic: null };
+        setBleStatus('disconnected');
+      }
+
+      async function ingest() {
+        setErr(""); setResult(null); setLoading(true);
+        try {
+          const data = JSON.parse(sensorJson);
+          const payload = Array.isArray(data) ? data.map(item => ({ ...item, section: sensorTarget, target: sensorTarget })) : [{ ...data, section: sensorTarget, target: sensorTarget }];
+          setResult(await apiFetch("/sensor/ingest", { method: "POST", body: JSON.stringify({ sensor_data: payload }) }));
+          setSensorComments(current => [{ id: Date.now(), timestamp: nowLabel(), comment: `${sensorTarget.toUpperCase()} sensor ingest saved.` }, ...current].slice(0, 20));
+        } catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+
+      async function saveSensorHistory() {
+        try {
+          const payload = {
+            section: 'sensor',
+            title: `Sensor ${sensorTarget.toUpperCase()} session ${new Date().toLocaleString()}`,
+            video_url: sensorVideoUrl,
+            movement_target: sensorTarget,
+            data: { sensor_target: sensorTarget, comments: sensorComments, video_url: sensorVideoUrl, saved_at: new Date().toISOString() },
+          };
+          const res = await apiFetch('/history', { method: 'POST', body: JSON.stringify(payload) });
+          setSensorHistory(current => [res, ...current]);
+          setSensorSaveMessage('Sensor session saved.');
+          setTimeout(() => setSensorSaveMessage(''), 2500);
+        } catch (ex) {
+          setSensorSaveMessage('Failed to save sensor session: ' + ex.message);
+        }
+      }
+
+      async function loadSensorHistory() {
+        try {
+          const res = await apiFetch('/history?section=sensor');
+          setSensorHistory(res.results || []);
+        } catch (ex) {
+          console.warn('Could not fetch sensor history', ex.message);
+        }
+      }
+
+      async function deleteSensorHistory(id) {
+        try {
+          await apiFetch(`/history/${id}`, { method: 'DELETE' });
+          setSensorHistory(current => current.filter(h => h.id !== id));
+        } catch (ex) {
+          console.warn('Could not delete sensor history', ex.message);
+        }
+      }
+
+      return (
+        <div>
+          <SectionTitle>Sensor Data Ingestion</SectionTitle>
+          <div className="grid-2">
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>BLE IMU Connection (Web Bluetooth)</h3>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
+                <Btn color="#276749" onClick={() => connectBLE()} small disabled={bleStatus === 'connecting' || bleStatus === 'connected'}>Connect BLE</Btn>
+                <Btn color="#7f1d1d" onClick={disconnectBLE} small disabled={bleStatus !== 'connected'}>Disconnect</Btn>
+                <div style={{ fontSize: 13, color: bleStatus === 'connected' ? '#48bb78' : (bleStatus === 'error' ? '#fc8181' : '#6b7280') }}>{bleStatus}</div>
+              </div>
+              <p style={{ fontSize: 13, color: '#6b7280' }}>If your IMU sends UTF-8 JSON notifications this will forward packets to <code>/sensor/ingest</code>. Use the Live tab to view broadcasts.</p>
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Ingest Sensor Data</h3>
+              <Field label="Sensor Data Array (JSON)">
+                <textarea value={sensorJson} onChange={e => setSensorJson(e.target.value)} rows={8} placeholder='[{"sensor_id":"IMU-001","ax":0.12,...}]' />
+              </Field>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn color="#4a1d96" onClick={() => setSensorJson(JSON.stringify(DEMO_SENSOR, null, 2))} small>Load Demo</Btn>
+                <Btn onClick={ingest} disabled={loading || !sensorJson}>{loading ? <Spinner /> : "Ingest Data"}</Btn>
+              </div>
+              <Alert msg={err} />
+              {result && <pre style={{ marginTop: 10 }}>{JSON.stringify(result, null, 2)}</pre>}
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>About</h3>
+              <p style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.8 }}>
+                Accepted as an array of objects. Fields: IMU accelerometer (<code style={{ color: "#a8c0e8" }}>ax,ay,az</code>), gyroscope (<code style={{ color: "#a8c0e8" }}>gx,gy,gz</code>), quaternion, timestamps. For live device sensor streaming use the <strong style={{ color: "#e2e8f0" }}>Device Sensors</strong> tab.
+              </p>
+              <div style={{ marginTop: 16, display: "flex", gap: 6 }}>
+                <Badge color="#5b8def">POST</Badge>
+                <code style={{ color: "#a8c0e8", fontSize: 12 }}>/sensor/ingest</code>
+              </div>
+            </Card>
+          </div>
+          <Card style={{ marginTop: 12 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 12, color: "#a8b8d8" }}>Sensor Demo & Feedback</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+              <Field label="Target area">
+                <select value={sensorTarget} onChange={e => setSensorTarget(e.target.value)}>
+                  <option value="knee">Knee only</option>
+                  <option value="leg">Leg (Knee + Hip)</option>
+                  <option value="full">Full body</option>
+                </select>
+              </Field>
+              <Field label="YouTube URL"><input value={ytLinkSensor} onChange={e => setYtLinkSensor(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></Field>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <Btn color="#5b8def" onClick={() => setSensorVideoUrl(ytLinkSensor)} small>Save YouTube Demo</Btn>
+              <Btn onClick={() => loadSensorHistory()} small>Refresh History</Btn>
+              <Btn color="#6b7280" onClick={() => { setSensorComments([]); setResult(null); setSensorSaveMessage('Sensor session reset'); setTimeout(() => setSensorSaveMessage(''), 2500); }} small>Reset</Btn>
+            </div>
+            {sensorSaveMessage && <p style={{ marginTop: 10, color: '#68d391', fontSize: 12 }}>{sensorSaveMessage}</p>}
+            <YouTubeEmbed url={sensorVideoUrl} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <Field label="Author" style={{ flex: 1 }}><input value={demoAuthorSensor} onChange={e => setDemoAuthorSensor(e.target.value)} placeholder="Your name" /></Field>
+              <Field label="Comment" style={{ flex: 2 }}><textarea value={demoCommentSensor} onChange={e => setDemoCommentSensor(e.target.value)} rows={3} placeholder="Notes about sensor reading or movement" /></Field>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <Btn onClick={async () => {
+                try {
+                  await apiFetch('/comments', { method: 'POST', body: JSON.stringify({ session_id: null, exercise_id: null, movement_id: 'sensor_demo', author: demoAuthorSensor || 'anonymous', comment: demoCommentSensor, section: 'sensor' }) });
+                  alert('Comment saved'); setDemoCommentSensor(''); setDemoAuthorSensor('');
+                } catch (e) { alert('Failed to save comment: ' + e.message); }
+              }}>Save Comment</Btn>
+              <Btn onClick={() => setDemoOpenSensor(true)}>Open Demo Modal</Btn>
+              <Btn color="#5b8def" onClick={saveSensorHistory} small>Save Sensor Session</Btn>
+            </div>
+          </Card>
+          <Card style={{ marginTop: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Sensor Live Comments</h3>
+            {sensorComments.length === 0 ? (
+              <p style={{ fontSize: 12, color: '#4a5568' }}>No live sensor comments yet.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {sensorComments.map(c => (
+                  <div key={c.id} style={{ background: '#0f1724', border: '1px solid #1f2b46', borderRadius: 10, padding: 10 }}>
+                    <div style={{ fontSize: 13, color: '#cbd5e1' }}>{c.comment}</div>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{c.timestamp}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          <Card style={{ marginTop: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Sensor Session History</h3>
+            {sensorHistory.length === 0 ? (
+              <p style={{ fontSize: 12, color: '#4a5568' }}>No sensor history saved yet.</p>
+            ) : (
+              <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+                {sensorHistory.map(item => (
+                  <div key={item.id} style={{ border: '1px solid #1e2335', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700 }}>{item.title}</div>
+                        <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.movement_target?.toUpperCase() || 'full'}</div>
+                      </div>
+                      <Btn color='#7f1d1d' onClick={() => deleteSensorHistory(item.id)} small>Delete</Btn>
+                    </div>
+                    {item.video_url && <div style={{ marginTop: 8, fontSize: 11, color: '#4a5568' }}>Video: {item.video_url}</div>}
+                    <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>{item.created_at}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          <DemoModal open={demoOpenSensor} onClose={() => setDemoOpenSensor(false)} src="/static/videos/correct_move_sensor.mp4" title="Sensor Demo: Correct Movement" />
+        </div>
+      );
+    }
+
+    // ─── Rehab Exercises ──────────────────────────────────────────────────────────
+    function Rehab() {
+      const [mode, setMode] = React.useState("history");
+      const [hP, setHP] = React.useState("1"); const [hS, setHS] = React.useState("1"); const [hE, setHE] = React.useState("1");
+      const [iS, setIS] = React.useState("1"); const [iE, setIE] = React.useState("1");
+      const [histResult, setHistResult] = React.useState(null);
+      const [ingestJson, setIngestJson] = React.useState("");
+      const [ingestResult, setIngestResult] = React.useState(null);
+      const [loading, setLoading] = React.useState(false);
+      const [err, setErr] = React.useState("");
+
+      const demoIngest = {
+        patient_id: 1, session_id: 1, exercise_id: 1,
+        frames: [{
+          frame_timestamp: new Date().toISOString(),
+          joint_angles: [{ joint_name: "knee_left", angle_degrees: 90.5, confidence: 0.95 }],
+          pose_landmarks: [{ landmark_name: "hip_left", x: 0.5, y: 0.6, z: 0.1, visibility: 0.99 }],
+          imu_data: [{ sensor_type: "wearable", qx: 0, qy: 0, qz: 0, qw: 1, ax: 0.1, ay: 0.2, az: 9.8, gx: 0.01, gy: 0, gz: 0.01, confidence: 0.9 }],
+          ai_result: { model_name: "rehab_lstm_v1", correctness: "correct", score: 88.5, confidence: 0.88, feedback: "Good form maintained." }
+        }]
+      };
+
+      async function getHistory() {
+        setErr(""); setHistResult(null); setLoading(true);
+        try { setHistResult(await apiFetch(`/rehab/patients/${hP}/sessions/${hS}/exercises/${hE}/history`)); }
+        catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+      async function ingest() {
+        setErr(""); setIngestResult(null); setLoading(true);
+        try {
+          const body = JSON.parse(ingestJson);
+          setIngestResult(await apiFetch(`/rehab/sessions/${iS}/exercises/${iE}/frames/ingest`, { method: "POST", body: JSON.stringify(body) }));
+        } catch (ex) { setErr(ex.message); }
+        setLoading(false);
+      }
+
+      return (
+        <div>
+          <SectionTitle>Rehab Exercises</SectionTitle>
+
+          <Card style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 10, color: "#a8b8d8" }}>Demo Movement (3D Video)</h3>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <video id="demo_video" src="/static/videos/demo_exercise.mp4" controls style={{ maxWidth: 420, borderRadius: 8, background: '#000' }} />
+              <div style={{ flex: 1 }}>
+                <p style={{ color: '#6b7280', fontSize: 13 }}>Place a 3D demonstration MP4 at <code>/services/static/videos/demo_exercise.mp4</code>. Use the buttons below to mark correctness for this demo (stored client-side).</p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <Btn onClick={() => { document.getElementById('demo_video').play(); }}>Play</Btn>
+                  <Btn color="#48bb78" onClick={() => alert('Marked as CORRECT')}>Mark Correct</Btn>
+                  <Btn color="#fc8181" onClick={() => alert('Marked as INCORRECT')}>Mark Incorrect</Btn>
+                </div>
+              </div>
+            </div>
+          </Card>
+          <div style={{ display: "flex", gap: 4, marginBottom: 20, background: "#1a1d27", borderRadius: 8, padding: 4, maxWidth: 340 }}>
+            {[["history", "📜 History"], ["ingest", "📥 Ingest Frames"]].map(([id, label]) => (
+              <button key={id} onClick={() => { setMode(id); setErr(""); }} style={{
+                flex: 1, padding: "8px 12px", borderRadius: 6, fontSize: 13, fontWeight: 600,
+                background: mode === id ? "#242840" : "transparent", color: mode === id ? "#e2e8f0" : "#6b7280", border: "none"
+              }}>{label}</button>
+            ))}
+          </div>
+          {mode === "history" ? (
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Exercise History</h3>
+              <div className="grid-3">
+                <Field label="Patient ID"><input type="number" value={hP} onChange={e => setHP(e.target.value)} /></Field>
+                <Field label="Session ID"><input type="number" value={hS} onChange={e => setHS(e.target.value)} /></Field>
+                <Field label="Exercise ID"><input type="number" value={hE} onChange={e => setHE(e.target.value)} /></Field>
+              </div>
+              <Btn onClick={getHistory} disabled={loading}>{loading ? <Spinner /> : "Fetch History"}</Btn>
+              <Alert msg={err} />
+              {histResult && (
+                <>
+                  <p style={{ fontSize: 12, color: "#6b7280", margin: "10px 0 6px" }}>{histResult.frames?.length || 0} frame(s)</p>
+                  <pre>{JSON.stringify(histResult, null, 2)}</pre>
+
+                  <div style={{ marginTop: 12 }}>
+                    <h4 style={{ fontSize: 14, marginBottom: 8, color: "#a8b8d8" }}>Add Comment for Movement</h4>
+                    <Field label="Movement ID"><input id="comment_movement_id" placeholder="e.g. squat_1" /></Field>
+                    <Field label="Author"><input id="comment_author" placeholder="Your name" /></Field>
+                    <Field label="Comment"><textarea id="comment_text" rows={3} placeholder="Add feedback or notes about this movement" /></Field>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Btn onClick={async () => {
+                        const movement_id = document.getElementById('comment_movement_id').value;
+                        const author = document.getElementById('comment_author').value || 'anonymous';
+                        const comment = document.getElementById('comment_text').value;
+                        try {
+                          const res = await apiFetch('/comments', { method: 'POST', body: JSON.stringify({ session_id: parseInt(iS || '0') || 0, exercise_id: parseInt(iE || '0') || 0, movement_id, author, comment }) });
+                          alert('Comment saved');
+                        } catch (e) { alert('Failed to save comment: ' + e.message); }
+                      }}>Save Comment</Btn>
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    <Btn onClick={async () => {
+                      try {
+                        // Build a simple daily report from history and prediction
+                        const summary = `Auto report: ${histResult.frames?.length || 0} frames analyzed.`;
+                        const improvements = histResult.frames?.length ? 10.0 : 0.0;
+                        const res = await apiFetch('/reports/daily', { method: 'POST', body: JSON.stringify({ patient_id: parseInt(hP || '0') || 0, summary, improvements }) });
+                        alert('Daily report submitted. id=' + res.id);
+                      } catch (e) { alert('Failed to submit report: ' + e.message); }
+                    }}>Send Daily Report</Btn>
+                  </div>
+                </>
+              )}
+            </Card>
+          ) : (
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Ingest Frames</h3>
+              <div className="grid-2" style={{ marginBottom: 14 }}>
+                <Field label="Session ID"><input type="number" value={iS} onChange={e => setIS(e.target.value)} /></Field>
+                <Field label="Exercise ID"><input type="number" value={iE} onChange={e => setIE(e.target.value)} /></Field>
+              </div>
+              <Field label="Request Body (JSON)">
+                <textarea value={ingestJson} onChange={e => setIngestJson(e.target.value)} rows={12} placeholder="Paste ingest payload..." />
+              </Field>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn color="#4a1d96" onClick={() => setIngestJson(JSON.stringify(demoIngest, null, 2))} small>Load Demo</Btn>
+                <Btn onClick={ingest} disabled={loading || !ingestJson}>{loading ? <Spinner /> : "Ingest Frames"}</Btn>
+              </div>
+              <Alert msg={err} />
+              {ingestResult && <pre style={{ marginTop: 10 }}>{JSON.stringify(ingestResult, null, 2)}</pre>}
+            </Card>
+          )}
+        </div>
+      );
+    }
+
+    // ─── Live Monitor (WebSocket) ─────────────────────────────────────────────────
+    function LiveMonitor() {
+      const [status, setStatus] = React.useState("disconnected");
+      const [messages, setMessages] = React.useState([]);
+      const [sendJson, setSendJson] = React.useState("");
+      const wsRef = React.useRef(null);
+      const logRef = React.useRef(null);
+
+      const demoCamera = { camera_seq: Array.from({ length: 30 }, () => Array.from({ length: 99 }, () => parseFloat((Math.random() * 2 - 1).toFixed(4)))), session_id: 1 };
+      const demoSensor = { session_id: 1, sensor_payload: { ax: 0.12, ay: -0.05, az: 9.82 } };
+
+      function connect() {
+        if (wsRef.current) return;
+        setStatus("connecting");
+        const ws = new WebSocket(`${WS}/ws/live-session`);
+        ws.onopen = () => setStatus("connected");
+        ws.onmessage = (e) => {
+          let parsed; try { parsed = JSON.parse(e.data); } catch { parsed = { raw: e.data }; }
+          setMessages(m => [{ time: new Date().toLocaleTimeString(), data: parsed }, ...m].slice(0, 50));
+        };
+        ws.onerror = () => setStatus("error");
+        ws.onclose = () => { setStatus("disconnected"); wsRef.current = null; };
+        wsRef.current = ws;
+      }
+      function disconnect() { wsRef.current?.close(); wsRef.current = null; setStatus("disconnected"); }
+      function send() { if (wsRef.current?.readyState === 1) wsRef.current.send(sendJson); }
+      React.useEffect(() => () => wsRef.current?.close(), []);
+
+      const statusColor = { connected: "#48bb78", connecting: "#ecc94b", disconnected: "#6b7280", error: "#fc8181" }[status];
+      return (
+        <div>
+          <SectionTitle>Live WebSocket Monitor</SectionTitle>
+          <div className="grid-2" style={{ marginBottom: 16 }}>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Connection</h3>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: statusColor }} />
+                <span style={{ fontSize: 13, color: statusColor, fontWeight: 600, textTransform: "capitalize" }}>{status}</span>
+                <code style={{ fontSize: 11, color: "#4a5568" }}>{WS}/ws/live-session</code>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn color="#276749" onClick={connect} disabled={status === "connected" || status === "connecting"} small>Connect</Btn>
+                <Btn color="#7f1d1d" onClick={disconnect} disabled={status !== "connected"} small>Disconnect</Btn>
+                <Btn color="#4a1d96" onClick={() => setMessages([])} small>Clear</Btn>
+              </div>
+            </Card>
+            <Card>
+              <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>Send Message</h3>
+              <Field label="Payload (JSON)">
+                <textarea value={sendJson} onChange={e => setSendJson(e.target.value)} rows={3} placeholder='{"session_id":1,...}' />
+              </Field>
+              <div style={{ display: "flex", gap: 8 }}>
+                <Btn color="#4a1d96" onClick={() => setSendJson(JSON.stringify(demoCamera))} small>Demo Camera+IMU</Btn>
+                <Btn color="#2d4a3e" onClick={() => setSendJson(JSON.stringify(demoSensor))} small>Demo Sensor</Btn>
+                <Btn onClick={send} disabled={status !== "connected" || !sendJson} small>Send</Btn>
+              </div>
+            </Card>
+          </div>
+          <Card>
+            <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 14, color: "#a8b8d8" }}>
+              Message Log <span style={{ fontSize: 12, color: "#4a5568", fontWeight: 400 }}>({messages.length})</span>
+            </h3>
+            <div ref={logRef} style={{ height: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+              {messages.length === 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", color: "#4a5568" }}>
+                  <div style={{ fontSize: 36, marginBottom: 10 }}>📶</div>
+                  <p style={{ fontSize: 13 }}>No messages yet.</p>
+                </div>
+              ) : messages.map((m, i) => (
+                <div key={i} style={{ background: "#141726", border: "1px solid #1e2236", borderRadius: 6, padding: "8px 12px" }}>
+                  <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
+                    <span style={{ fontSize: 11, color: "#4a5568" }}>{m.time}</span>
+                    <Badge color={m.data?.type === "ai" ? "#b794f4" : "#5b8def"}>{m.data?.type || "msg"}</Badge>
+                  </div>
+                  <pre style={{ margin: 0, fontSize: 11, padding: "4px 8px" }}>{JSON.stringify(m.data, null, 2)}</pre>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    // ─── App ─────────────────────────────────────────────────────────────────────
+    function App() {
+      const [authed, setAuthed] = React.useState(!!getToken());
+      const [page, setPage] = React.useState("dashboard");
+
+      if (!authed) return <AuthScreen onAuth={() => setAuthed(true)} />;
+
+      const pages = {
+        dashboard: Dashboard,
+        camera: CameraCapture,
+        device: DeviceSensors,
+        patients: Patients,
+        reports: Reports,
+        sessions: Sessions,
+        ai: AIPredict,
+        sensors: Sensors,
+        rehab: Rehab,
+        live: LiveMonitor,
+      };
+      const PageComp = pages[page] || Dashboard;
+
+      return (
+        <div style={{ display: "flex", minHeight: "100vh" }}>
+          <Sidebar active={page} setActive={setPage} onLogout={() => { clearToken(); setAuthed(false); }} />
+          <main style={{ flex: 1, padding: "28px 32px", overflowY: "auto", maxWidth: "100%", minWidth: 0 }}>
+            <PageComp />
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+
+</html>

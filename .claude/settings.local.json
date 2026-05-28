@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Path \"E:\\\\rehab-ai-platform\" -Depth 1 | Where-Object { $_.FullName -notmatch \"venv|\\\\.venv\" } | Format-Table Name, PSIsContainer)",
+      "PowerShell(Get-ChildItem -Path \"E:\\\\rehab-ai-platform\\\\services\" -Depth 2 | Where-Object { $_.FullName -notmatch \"venv|\\\\.venv|__pycache__\" } | Format-Table Name, PSIsContainer, FullName)",
+      "PowerShell(Get-Process *)",
+      "PowerShell(Stop-Process *)",
+      "PowerShell(cd E:\\\\rehab-ai-platform && .venv\\\\Scripts\\\\python.exe -m uvicorn services.main:app --reload --port 8000 2>&1 &)",
+      "PowerShell(Start-Sleep -Seconds 3; Invoke-RestMethod -Uri \"http://localhost:8000/\" -ErrorAction SilentlyContinue)",
+      "PowerShell(Start-Sleep -Seconds 4; Invoke-RestMethod -Uri \"http://localhost:8000/\" -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-Job *)",
+      "PowerShell(Start-Sleep -Seconds 6; try { Invoke-RestMethod -Uri \"http://localhost:8000/\" } catch { Write-Host \"Not yet: $\\($_.Exception.Message\\)\" })",
+      "PowerShell(Start-Process \"E:\\\\rehab-ai-platform\\\\index.html\")",
+      "PowerShell(Invoke-RestMethod -Uri \"http://localhost:8000/\" -ErrorAction SilentlyContinue)",
+      "PowerShell(try { $r = Invoke-RestMethod -Uri \"http://localhost:8000/\" -TimeoutSec 3; Write-Host \"ALREADY RUNNING: $\\($r.status\\)\" } catch { Write-Host \"NOT RUNNING\" })"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "output": "datasets\\processed\\processed_data.npy",
+  "seq_len": 30,
+  "feature_dim": 99,
+  "num_samples": 50,
+  "seed": 42
+}
